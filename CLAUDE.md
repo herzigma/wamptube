@@ -31,7 +31,9 @@ by `deno task tauri`; there is no global `cargo tauri`. `tauri.conf.json`'s `bef
 
 Release build: `deno task tauri build` makes `src-tauri/target/release/bundle/{macos,dmg}`. CI
 (`.github/workflows/build.yml`) does this on every push to main (Apple Silicon, unsigned) and
-replaces the rolling `latest` GitHub prerelease with the dmg and a zipped .app.
+replaces the rolling `latest` GitHub prerelease with the dmg and a zipped .app. It stamps
+`WAMPTUBE_COMMIT` (the SHA) and `WAMPTUBE_REPO` (`owner/name`) into the build for "Check for
+updates…"; a local build has no commit and checks `kenliu/wamptube`.
 
 Config: `$XDG_CONFIG_HOME/wamptube/config.toml`, else `~/.config/wamptube/config.toml` (not
 `~/Library/Application Support`, on purpose). It holds `sources = [ ... ]`: playlist or video URLs,
@@ -135,6 +137,10 @@ Two halves. The webview draws the UI and never contacts YouTube; the Rust core o
   only addresses the last discovery returned. The speaker fetches from `proxy::start_on(lan_ip)`,
   which serves only `/stream/{token}` and answers small ranges from cached 1 MiB blocks (Sonos
   reads in 6 KB ranges). See NOTES.md.
+- `src/updates.ts` + `src-tauri/src/update.rs` – "Check for updates…" in the main menu, above Exit.
+  One GitHub API request compares the build's commit with the `latest` release's; if they differ,
+  the release page opens in the browser. Nothing is downloaded or installed in-app (no Tauri
+  updater: that needs a signing key and a version that changes per build).
 - `src-tauri/src/lib.rs` – Tauri setup, starts the proxy, registers the commands.
 
 ### Contract between the halves
@@ -151,6 +157,8 @@ invoke('sonos_play_video', { ip, video_id }) -> number         /* duration_s; sp
 invoke('sonos_control', { ip, action, value })                 /* play|pause|stop|seek s|volume 0-100 */
 invoke('sonos_status', { ip })      -> { state, rel_s }
 invoke('sonos_volume', { ip })      -> number
+invoke('check_update')             -> { current /* build SHA | null */, latest /* SHA */, newer }
+invoke('open_release_page')                                    /* the latest release, in the browser */
 ```
 
 Events from the core:
