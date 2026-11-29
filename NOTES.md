@@ -223,8 +223,8 @@ Windows 10 x64, Edge WebView2 (Chromium), yt-dlp 2026.10.26 and deno 2.9.8 from 
 on port 1400) and `tests/live_sonos.rs`, which plays one track on a real speaker:
 `cargo test --test live_sonos -- --ignored --nocapture`, with `WAMPTUBE_SONOS_ROOM` to pick a
 room and `WAMPTUBE_SONOS_IP` to skip discovery. The test caps volume at 20 and restores it.
-Windows 10, five speakers on S2 (Play:1, Play:3, Playbar, Connect:Amp); passed on Kitchen
-Ceiling (Connect:Amp) and Office/Attic (Play:3).
+Windows 10, five speakers on S2 (Play:1, Play:3, Playbar, Connect:Amp); passed on a Connect:Amp
+room and a Play:3 room.
 
 - **Sonos plays YouTube's fragmented m4a (itag 140, AAC) as is** from the plain
   `/stream/{token}` URL with `Content-Type: audio/mp4`. No remux, no extension needed (the `.m4a`
@@ -254,7 +254,7 @@ Output device menu lists "Sonos: <room>" (one per zone group) under the local de
 "Searching for Sonos…" or "No Sonos rooms found" line when there are none; until 2026-11-27 the
 whole submenu was hidden on macOS in that case, which made it hard to find); picking one
 moves the current track there at the same position (`src/sonosmedia.ts`, `RoutedMedia` as Webamp's
-media class). `VITE_SELFTEST=sonos VITE_SONOS_ROOM=Office/Attic` in the real app (Windows), all
+media class). `VITE_SELFTEST=sonos VITE_SONOS_ROOM=<room>` in the real app (Windows), all
 pass: local start, move to the room (playing from 6 s, local element paused), slider volume
 reaches the speaker (6 -> 3), Webamp seek to 598/1197 s (speaker at 601), pause holds, resume,
 next track, end-of-track advance (speaker STOPPED at 335/335 s -> track 3 starts), and moving back
@@ -278,3 +278,17 @@ here (speaker stops, local resumes at the speaker's position). 16 upstream block
   speaker would be possible but only loosely synced, as the speaker's position is polled once a
   second and it buffers ahead), and macOS is untried (Local
   Network permission prompt; WKWebView menu shows "This computer" plus the rooms).
+
+## Live streams (issue #15)
+
+The format listing for Lofi Girl's synthwave radio (`4xDzrJKXOOY`) reported
+`is_live` and two audio-only HLS variants (233 and 234). The byte-range proxy
+and MP4 `sidx` reader both assume a finite file. Local playback now detects
+live HLS during the lazy resolve and gives native HLS-capable webviews a
+loopback playlist. Rust rewrites playlist, initialization and segment URLs and
+refreshes the signed root playlist URL after an upstream 403 or 410. Live mode
+shows LIVE and ignores seeks. The VOD MSE feeder and its PCM visualizers are
+only used for finite tracks, and Sonos rejects live HLS.
+
+Live playback was confirmed in the macOS app. Long-running playlist refresh,
+pause/resume, and switching back to a seekable VOD still need targeted checks.
